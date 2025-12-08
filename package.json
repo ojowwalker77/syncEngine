@@ -1,0 +1,24 @@
+{
+  "name": "sync-engine",
+  "version": "1.0.0",
+  "description": "Advanced transcription sync engine with weighted segmentation and adaptive timing",
+  "module": "src/index.ts",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "sync-engine": "src/index.ts"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "build": "bun build src/index.ts --compile --outfile=sync-engine",
+    "cli": "./sync-engine",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

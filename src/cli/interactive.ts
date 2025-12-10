@@ -47,6 +47,10 @@ const MODES = [
   { value: 'sync', label: 'sync', desc: 'Word-level timestamps' },
   { value: 'text', label: 'text', desc: 'Plain transcription' },
 ];
+const PREPROCESS_OPTIONS = [
+  { value: false, label: 'off' },
+  { value: true, label: 'on' },
+];
 
 interface AudioFile {
   name: string;
@@ -245,15 +249,17 @@ class FilePicker {
   }
 }
 
-// Three-column options picker
+// Four-column options picker
 class OptionsPicker {
   private langIndex = 0;
   private modelIndex = 0;
   private modeIndex = 0;
-  private column: 'lang' | 'model' | 'mode' | 'confirm' = 'lang';
+  private preprocessIndex = 0;
+  private column: 'lang' | 'model' | 'mode' | 'preprocess' | 'confirm' = 'lang';
   private selectedLang: number | null = null;
   private selectedModel: number | null = null;
   private selectedMode: number | null = null;
+  private selectedPreprocess: number | null = 0; // Default to 'off'
   private lastRenderedLines = 0;
 
   render() {
@@ -272,14 +278,16 @@ class OptionsPicker {
     const langHeader = this.column === 'lang' ? `${BOLD}${CYAN}LANG${RESET}` : `${DIM}LANG${RESET}`;
     const modelHeader = this.column === 'model' ? `${BOLD}${CYAN}MODEL${RESET}` : `${DIM}MODEL${RESET}`;
     const modeHeader = this.column === 'mode' ? `${BOLD}${CYAN}MODE${RESET}` : `${DIM}MODE${RESET}`;
-    lines.push(`${langHeader}${''.padEnd(COL_WIDTH - 4)}${modelHeader}${''.padEnd(COL_WIDTH - 5)}${modeHeader}`);
+    const preprocessHeader = this.column === 'preprocess' ? `${BOLD}${CYAN}FFMPEG${RESET}` : `${DIM}FFMPEG${RESET}`;
+    lines.push(`${langHeader}${''.padEnd(COL_WIDTH - 4)}${modelHeader}${''.padEnd(COL_WIDTH - 5)}${modeHeader}${''.padEnd(COL_WIDTH - 4)}${preprocessHeader}`);
 
     // Options
-    const maxRows = Math.max(LANGUAGES.length, MODELS.length, MODES.length);
+    const maxRows = Math.max(LANGUAGES.length, MODELS.length, MODES.length, PREPROCESS_OPTIONS.length);
     for (let i = 0; i < maxRows; i++) {
       let langCol = ''.padEnd(COL_WIDTH);
       let modelCol = ''.padEnd(COL_WIDTH);
-      let modeCol = '';
+      let modeCol = ''.padEnd(COL_WIDTH);
+      let preprocessCol = '';
 
       if (i < LANGUAGES.length) {
         const lang = LANGUAGES[i];
@@ -329,13 +337,29 @@ class OptionsPicker {
         }
       }
 
-      lines.push(`${langCol}${modelCol}${modeCol}`);
+      if (i < PREPROCESS_OPTIONS.length) {
+        const opt = PREPROCESS_OPTIONS[i];
+        const isHover = this.column === 'preprocess' && this.preprocessIndex === i;
+        const isSelected = this.selectedPreprocess === i;
+        const mark = isSelected ? '✓ ' : '  ';
+        const text = `${mark}${opt?.label}`;
+
+        if (isHover) {
+          preprocessCol = `${BG_CYAN}${BLACK}${text.padEnd(COL_WIDTH)}${RESET}`;
+        } else if (isSelected) {
+          preprocessCol = `${GREEN}${text.padEnd(COL_WIDTH)}${RESET}`;
+        } else {
+          preprocessCol = `${DIM}${text.padEnd(COL_WIDTH)}${RESET}`;
+        }
+      }
+
+      lines.push(`${langCol}${modelCol}${modeCol}${preprocessCol}`);
     }
 
     lines.push('');
 
     // Confirm button
-    const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null;
+    const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null && this.selectedPreprocess !== null;
     if (canConfirm) {
       const isHover = this.column === 'confirm';
       if (isHover) {
@@ -355,7 +379,7 @@ class OptionsPicker {
     this.lastRenderedLines = lines.length;
   }
 
-  async run(): Promise<{ language: string; model: string; mode: string } | null> {
+  async run(): Promise<{ language: string; model: string; mode: string; preprocess: boolean } | null> {
     setRawMode(true);
     process.stdin.resume();
     process.stdout.write(HIDE_CURSOR);
@@ -388,8 +412,10 @@ class OptionsPicker {
             this.modelIndex = Math.max(0, this.modelIndex - 1);
           } else if (this.column === 'mode') {
             this.modeIndex = Math.max(0, this.modeIndex - 1);
+          } else if (this.column === 'preprocess') {
+            this.preprocessIndex = Math.max(0, this.preprocessIndex - 1);
           } else if (this.column === 'confirm') {
-            this.column = 'mode';
+            this.column = 'preprocess';
           }
           this.render();
           return;
@@ -402,9 +428,11 @@ class OptionsPicker {
           } else if (this.column === 'model') {
             this.modelIndex = Math.min(MODELS.length - 1, this.modelIndex + 1);
           } else if (this.column === 'mode') {
-            const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null;
-            if (this.modeIndex < MODES.length - 1) {
-              this.modeIndex++;
+            this.modeIndex = Math.min(MODES.length - 1, this.modeIndex + 1);
+          } else if (this.column === 'preprocess') {
+            const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null && this.selectedPreprocess !== null;
+            if (this.preprocessIndex < PREPROCESS_OPTIONS.length - 1) {
+              this.preprocessIndex++;
             } else if (canConfirm) {
               this.column = 'confirm';
             }
@@ -419,6 +447,8 @@ class OptionsPicker {
             this.column = 'lang';
           } else if (this.column === 'mode') {
             this.column = 'model';
+          } else if (this.column === 'preprocess') {
+            this.column = 'mode';
           } else if (this.column === 'confirm') {
             this.column = 'lang';
           }
@@ -432,8 +462,10 @@ class OptionsPicker {
             this.column = 'model';
           } else if (this.column === 'model') {
             this.column = 'mode';
+          } else if (this.column === 'mode') {
+            this.column = 'preprocess';
           } else if (this.column === 'confirm') {
-            this.column = 'mode';
+            this.column = 'preprocess';
           }
           this.render();
           return;
@@ -447,14 +479,17 @@ class OptionsPicker {
             this.selectedModel = this.modelIndex;
           } else if (this.column === 'mode') {
             this.selectedMode = this.modeIndex;
+          } else if (this.column === 'preprocess') {
+            this.selectedPreprocess = this.preprocessIndex;
           } else if (this.column === 'confirm') {
-            if (this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null) {
+            if (this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null && this.selectedPreprocess !== null) {
               const lang = LANGUAGES[this.selectedLang];
               const model = MODELS[this.selectedModel];
               const mode = MODES[this.selectedMode];
-              if (lang && model && mode) {
+              const preprocess = PREPROCESS_OPTIONS[this.selectedPreprocess];
+              if (lang && model && mode && preprocess !== undefined) {
                 cleanup();
-                resolve({ language: lang.code, model, mode: mode.value });
+                resolve({ language: lang.code, model, mode: mode.value, preprocess: preprocess.value });
                 return;
               }
             }
@@ -465,12 +500,14 @@ class OptionsPicker {
 
         // Tab - cycle columns
         if (key === '\t') {
-          const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null;
+          const canConfirm = this.selectedLang !== null && this.selectedModel !== null && this.selectedMode !== null && this.selectedPreprocess !== null;
           if (this.column === 'lang') {
             this.column = 'model';
           } else if (this.column === 'model') {
             this.column = 'mode';
           } else if (this.column === 'mode') {
+            this.column = 'preprocess';
+          } else if (this.column === 'preprocess') {
             this.column = canConfirm ? 'confirm' : 'lang';
           } else {
             this.column = 'lang';
@@ -529,7 +566,9 @@ export async function runInteractiveMode(): Promise<CLIConfig | null> {
   if (!options) return null;
 
   console.log();
-  console.log(`${GREEN}Running:${RESET} ${basename(audioFile.path)} ${DIM}(${options.language}, ${options.model}, ${options.mode})${RESET}`);
+  const preprocessLabel = options.preprocess ? 'ffmpeg' : '';
+  const optionsStr = [options.language, options.model, options.mode, preprocessLabel].filter(Boolean).join(', ');
+  console.log(`${GREEN}Running:${RESET} ${basename(audioFile.path)} ${DIM}(${optionsStr})${RESET}`);
   console.log();
 
   // Output to outputs directory
@@ -547,5 +586,6 @@ export async function runInteractiveMode(): Promise<CLIConfig | null> {
     verbose: false,
     quiet: false,
     mode: options.mode as 'sync' | 'text',
+    preprocess: options.preprocess,
   };
 }

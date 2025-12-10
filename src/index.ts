@@ -30,11 +30,16 @@ async function runEngine(config: CLIConfig): Promise<void> {
     const pythonEnv = await ensurePythonEnvironment(config.verbose);
 
     // Step 1: Python transcription
+    if (config.preprocess) {
+      output.step('Preprocessing audio with FFmpeg...');
+    }
+
     output.step('Running transcription...');
 
     const pythonBridge = new PythonBridge({
       pythonPath: pythonEnv.pythonPath,
       timeout: config.timeout,
+      preprocess: config.preprocess,
     });
 
     const rawResult = await pythonBridge.transcribe(
@@ -42,6 +47,9 @@ async function runEngine(config: CLIConfig): Promise<void> {
       config.language,
       config.whisperModel
     );
+
+    // Cleanup preprocessed temp files
+    await pythonBridge.cleanup();
 
     output.debug(`Raw words: ${rawResult.words.length}`);
 

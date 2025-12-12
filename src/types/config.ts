@@ -32,6 +32,8 @@ export interface CLIConfig {
   verbose: boolean;
   quiet: boolean;
   mode?: 'sync' | 'text';
+  preprocess: boolean;
+  beamSize: number;
 }
 
 export const DEFAULT_SEGMENTATION_CONFIG: SegmentationConfig = {

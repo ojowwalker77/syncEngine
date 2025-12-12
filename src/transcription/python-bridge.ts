@@ -1,23 +1,50 @@
 import { SyncEngineError, ErrorCode } from '../cli/errors';
 import type { RawTranscriptionResult } from './types';
 import { join, dirname } from 'path';
+import { AudioPreprocessor } from './audio-preprocessor';
 
 export interface PythonBridgeConfig {
   pythonPath: string;
   timeout: number;
+  preprocess?: boolean;
+  beamSize?: number;
 }
 
 export class PythonBridge {
   private pythonPath: string;
   private scriptPath: string;
   private timeout: number;
+  private preprocess: boolean;
+  private beamSize: number;
+  private preprocessor: AudioPreprocessor;
 
   constructor(config: PythonBridgeConfig) {
     this.pythonPath = config.pythonPath;
     this.timeout = config.timeout;
-    // Get the path to transcribe.py relative to this module
-    // import.meta.dir = src/transcription/, so we go up 2 levels to project root
-    this.scriptPath = join(dirname(dirname(import.meta.dir)), 'python', 'transcribe.py');
+    this.preprocess = config.preprocess ?? false;
+    this.beamSize = config.beamSize ?? 1;
+    this.preprocessor = new AudioPreprocessor();
+    this.scriptPath = this.resolveScriptPath();
+  }
+
+  private resolveScriptPath(): string {
+    // For compiled binary: look relative to executable
+    const execDir = dirname(process.execPath);
+    const compiledPath = join(execDir, 'python', 'transcribe.py');
+
+    // For dev mode: look relative to source
+    const devPath = join(dirname(dirname(import.meta.dir)), 'python', 'transcribe.py');
+
+    // Check compiled path first (works for both, but dev path is more reliable in dev)
+    const fs = require('fs');
+    if (fs.existsSync(compiledPath)) {
+      return compiledPath;
+    }
+    return devPath;
+  }
+
+  async cleanup(): Promise<void> {
+    await this.preprocessor.cleanup();
   }
 
   async transcribe(
@@ -35,14 +62,21 @@ export class PythonBridge {
       );
     }
 
+    // Preprocess audio if enabled
+    let processedFile = audioFile;
+    if (this.preprocess) {
+      processedFile = await this.preprocessor.preprocessAudio(audioFile);
+    }
+
     // Spawn Python process
     const proc = Bun.spawn({
       cmd: [
         this.pythonPath,
         this.scriptPath,
-        audioFile,
+        processedFile,
         '--language', language,
         '--model', model,
+        '--beam', String(this.beamSize),
       ],
       stdout: 'pipe',
       stderr: 'pipe',

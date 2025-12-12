@@ -40,6 +40,7 @@ async function runEngine(config: CLIConfig): Promise<void> {
       pythonPath: pythonEnv.pythonPath,
       timeout: config.timeout,
       preprocess: config.preprocess,
+      beamSize: config.beamSize,
     });
 
     const rawResult = await pythonBridge.transcribe(

@@ -7,6 +7,7 @@ export interface PythonBridgeConfig {
   pythonPath: string;
   timeout: number;
   preprocess?: boolean;
+  beamSize?: number;
 }
 
 export class PythonBridge {
@@ -14,16 +15,32 @@ export class PythonBridge {
   private scriptPath: string;
   private timeout: number;
   private preprocess: boolean;
+  private beamSize: number;
   private preprocessor: AudioPreprocessor;
 
   constructor(config: PythonBridgeConfig) {
     this.pythonPath = config.pythonPath;
     this.timeout = config.timeout;
     this.preprocess = config.preprocess ?? false;
+    this.beamSize = config.beamSize ?? 1;
     this.preprocessor = new AudioPreprocessor();
-    // Get the path to transcribe.py relative to this module
-    // import.meta.dir = src/transcription/, so we go up 2 levels to project root
-    this.scriptPath = join(dirname(dirname(import.meta.dir)), 'python', 'transcribe.py');
+    this.scriptPath = this.resolveScriptPath();
+  }
+
+  private resolveScriptPath(): string {
+    // For compiled binary: look relative to executable
+    const execDir = dirname(process.execPath);
+    const compiledPath = join(execDir, 'python', 'transcribe.py');
+
+    // For dev mode: look relative to source
+    const devPath = join(dirname(dirname(import.meta.dir)), 'python', 'transcribe.py');
+
+    // Check compiled path first (works for both, but dev path is more reliable in dev)
+    const fs = require('fs');
+    if (fs.existsSync(compiledPath)) {
+      return compiledPath;
+    }
+    return devPath;
   }
 
   async cleanup(): Promise<void> {
@@ -59,6 +76,7 @@ export class PythonBridge {
         processedFile,
         '--language', language,
         '--model', model,
+        '--beam', String(this.beamSize),
       ],
       stdout: 'pipe',
       stderr: 'pipe',

@@ -1,6 +1,22 @@
 import { join, dirname } from 'path';
+import { existsSync } from 'fs';
 
-const PROJECT_ROOT = dirname(dirname(import.meta.dir));
+function getProjectRoot(): string {
+  // For compiled binary: use directory of executable
+  const execDir = dirname(process.execPath);
+  const compiledVenv = join(execDir, '.venv');
+
+  // For dev mode: use import.meta.dir
+  const devRoot = dirname(dirname(import.meta.dir));
+
+  // Check which one has the python folder (indicates correct root)
+  if (existsSync(join(execDir, 'python'))) {
+    return execDir;
+  }
+  return devRoot;
+}
+
+const PROJECT_ROOT = getProjectRoot();
 const VENV_PATH = join(PROJECT_ROOT, '.venv');
 const VENV_PYTHON = join(VENV_PATH, 'bin', 'python');
 const REQUIREMENTS_PATH = join(PROJECT_ROOT, 'python', 'requirements.txt');

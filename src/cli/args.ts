@@ -35,6 +35,7 @@ export function parseArgs(): ParsedArgs {
     verbose: false,
     quiet: false,
     preprocess: false,
+    beamSize: 1,
     help: false,
     version: false,
   };
@@ -83,6 +84,9 @@ export function parseArgs(): ParsedArgs {
       case '--preprocess':
         parsed.preprocess = true;
         break;
+      case '--beam':
+        parsed.beamSize = Math.min(5, Math.max(1, parseInt(args[++i] || '1', 10)));
+        break;
       default:
         if (arg && !arg.startsWith('-') && !parsed.audioFile) {
           parsed.audioFile = arg;
@@ -127,6 +131,7 @@ OPTIONS:
   --verbose                 Enable verbose output
   -q, --quiet               Suppress all output except errors
   --preprocess              Convert audio to 16kHz mono WAV before transcription
+  --beam <size>             Beam search size 1-5 (default: 1, higher=slower+better)
   -h, --help                Show this help message
   -v, --version             Show version number
 

@@ -41,24 +41,30 @@ export class SegmentationEngine {
   ): BoundaryScore[] {
     const scores: BoundaryScore[] = [];
 
+    // OPTIMIZATION: Convert arrays to Sets/Maps for O(1) lookups instead of O(n)
+    // This reduces overall complexity from O(n²) to O(n)
+    const sentenceEndSet = new Set(semanticBreaks.sentenceEnds);
+    const clauseEndSet = new Set(semanticBreaks.clauseEnds);
+    const pauseMap = new Map(pauseBreaks.map(p => [p.afterIndex, p]));
+
     for (let i = 0; i < words.length; i++) {
       let score = 0;
       const reasons: BoundaryReason[] = [];
 
-      // Sentence boundaries: highest weight
-      if (semanticBreaks.sentenceEnds.includes(i + 1)) {
+      // Sentence boundaries: highest weight (O(1) lookup)
+      if (sentenceEndSet.has(i + 1)) {
         score += 100;
         reasons.push('sentence_end');
       }
 
-      // Clause boundaries: medium weight
-      if (semanticBreaks.clauseEnds.includes(i + 1)) {
+      // Clause boundaries: medium weight (O(1) lookup)
+      if (clauseEndSet.has(i + 1)) {
         score += 50;
         reasons.push('clause_end');
       }
 
-      // Natural pauses: weight based on duration
-      const pause = pauseBreaks.find(p => p.afterIndex === i);
+      // Natural pauses: weight based on duration (O(1) lookup)
+      const pause = pauseMap.get(i);
       if (pause) {
         if (pause.duration >= this.config.sentencePauseThreshold) {
           score += 80;
@@ -84,8 +90,11 @@ export class SegmentationEngine {
     const segments: WordGroup[] = [];
     let currentStart = 0;
 
+    // OPTIMIZATION: Pre-index boundary scores by position for O(1) lookups
+    const boundaryMap = new Map(boundaryScores.map(b => [b.index, b]));
+
     while (currentStart < words.length) {
-      const segment = this.findOptimalNextSegment(words, currentStart, boundaryScores);
+      const segment = this.findOptimalNextSegment(words, currentStart, boundaryMap);
       segments.push(segment);
       currentStart += segment.length;
     }
@@ -96,7 +105,7 @@ export class SegmentationEngine {
   private findOptimalNextSegment(
     words: RawWord[],
     startIndex: number,
-    boundaryScores: BoundaryScore[]
+    boundaryMap: Map<number, BoundaryScore>
   ): WordGroup {
     const remaining = words.slice(startIndex);
 
@@ -126,8 +135,8 @@ export class SegmentationEngine {
         continue;
       }
 
-      // Find boundary score at this position
-      const boundary = boundaryScores.find(b => b.index === endIndex);
+      // Find boundary score at this position (O(1) lookup)
+      const boundary = boundaryMap.get(endIndex);
       const boundaryScore = boundary?.score ?? 0;
 
       // Bonus for being close to optimal length

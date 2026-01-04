@@ -12,7 +12,8 @@ from faster_whisper import WhisperModel
 def transcribe(audio_file: str, language: str, model_name: str, beam_size: int = 1) -> dict:
     """Run transcription and return raw word data."""
     try:
-        model = WhisperModel(model_name, device="cpu", compute_type="float32")
+        # int8 is 2-3x faster than float32 on CPU with minimal quality loss
+        model = WhisperModel(model_name, device="cpu", compute_type="int8")
 
         # Handle auto-detect: pass None for language
         lang_param = None if language == 'auto' else language

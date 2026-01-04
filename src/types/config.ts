@@ -27,13 +27,18 @@ export interface CLIConfig {
   outputFile: string;
   language: string;
   pythonPath: string;
-  whisperModel: 'tiny' | 'base' | 'small' | 'medium' | 'large';
+  whisperModel: 'tiny' | 'base' | 'small' | 'medium' | 'large' | 'large-v2' | 'large-v3';
   timeout: number;
   verbose: boolean;
   quiet: boolean;
   mode?: 'sync' | 'text';
   preprocess: boolean;
   beamSize: number;
+  // Pipeline mode configuration
+  pipeline?: 'standard' | 'chapter';
+  draftModel?: string;
+  qualityModel?: string;
+  parallelChapters?: number;
 }
 
 export const DEFAULT_SEGMENTATION_CONFIG: SegmentationConfig = {

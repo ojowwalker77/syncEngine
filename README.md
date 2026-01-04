@@ -6,17 +6,12 @@
 
 [![Bun](https://img.shields.io/badge/Bun-1.0+-black?logo=bun)](https://bun.sh)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Features](#features) • [Demo](#demo) • [Installation](#installation) • [Usage](#usage) • [Contributing](#contributing)
+[Features](#features) • [Installation](#installation) • [Usage](#usage) • [Benchmarks](#benchmarks) • [Audiobook Pipeline](#audiobook-pipeline)
 
 </div>
 
 ---
-
-## Demo
-
-https://github.com/user-attachments/assets/f3d924e4-c1fd-46d1-bdde-9a2fa07e4f3c
 
 ## Features
 
@@ -24,11 +19,12 @@ https://github.com/user-attachments/assets/f3d924e4-c1fd-46d1-bdde-9a2fa07e4f3c
 - **Smart Segmentation** — Automatically groups words into readable segments (2-15 words) based on pauses and punctuation
 - **Interactive CLI** — Beautiful terminal UI with file picker, fuzzy search, and keyboard navigation
 - **Zero Config** — Python environment auto-setup, no manual installation required
+- **Blazing Fast** — Optimized with int8 quantization, processes 41s audio in ~2s
+- **Audiobook Support** — Chapter-based pipeline for long audio files with Claude Code integration
 - **Two Output Modes**
   - `sync` — Full JSON with timestamps, segments, and analytics
   - `text` — Plain transcription for quick exports
-- **Multi-Language** — English and Portuguese (Brazilian) support
-- **Model Selection** — Choose from tiny, base, small, medium, or large Whisper models
+- **Multi-Language** — English, Portuguese, Spanish, French, German, and more
 
 ## How It Works
 
@@ -36,7 +32,7 @@ https://github.com/user-attachments/assets/f3d924e4-c1fd-46d1-bdde-9a2fa07e4f3c
 Audio File → faster-whisper (Python) → Word Timestamps → Segmentation Engine → Timing Optimizer → JSON Output
 ```
 
-1. **Transcription** — Uses faster-whisper for GPU-accelerated speech recognition
+1. **Transcription** — Uses faster-whisper with int8 quantization for fast CPU inference
 2. **Segmentation** — Groups words using weighted boundary scoring (pauses, punctuation, sentence structure)
 3. **Timing** — Applies per-word complexity analysis with asymmetric buffers (60% lead-in, 40% trail-out)
 4. **Indexing** — Creates time-bucket indices for O(log n) lookups
@@ -70,21 +66,76 @@ bun run src/index.ts
 bun run src/index.ts audio.mp3
 
 # With options
-bun run src/index.ts audio.mp3 -l pt -m large
+bun run src/index.ts audio.mp3 -l pt -m base --mode sync
 
-# Text-only output
-bun run src/index.ts audio.mp3 --mode text
+# Text-only output (fast)
+bun run src/index.ts audio.mp3 --mode text -o transcript.txt
 ```
 
 ### Options
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-l, --language` | Language code (`en`, `pt`) | `en` |
-| `-m, --model` | Whisper model size | `base` |
+| `-l, --language` | Language code (`en`, `pt`, `es`, etc.) | `en` |
+| `-m, --model` | Whisper model (`tiny`, `base`, `small`, `medium`) | `base` |
 | `-o, --output` | Output file path | `outputs/<name>_sync.json` |
 | `--mode` | Output mode (`sync`, `text`) | `sync` |
 | `--verbose` | Detailed logging | `false` |
+
+## Benchmarks
+
+Test audio: 41-second Alice in Wonderland excerpt (ElevenLabs TTS)
+
+| Model | Time | RTF | Quality |
+|-------|------|-----|---------|
+| **tiny** | 1.66s | 0.04x | Good (minor errors) |
+| **base** | 2.55s | 0.06x | Very Good |
+| **small** | 8.46s | 0.21x | Excellent |
+| **medium** | 16.06s | 0.39x | Excellent |
+
+*RTF = Real-Time Factor (lower is faster). All models are faster than realtime.*
+
+**Recommendation:** Use `base` for best speed/quality balance. Use `tiny` for drafts.
+
+See [benchmark/BENCHMARK.md](benchmark/BENCHMARK.md) for detailed results.
+
+### Run Benchmarks
+
+```bash
+# Run benchmark on your audio
+./benchmark/run.sh your_audio.mp3
+```
+
+## Audiobook Pipeline
+
+For long audio files (1hr+), use the chapter-based pipeline with Claude Code integration:
+
+```
+Full Audio → Draft Transcription → Claude Analysis → FFmpeg Split → Quality Transcription
+```
+
+See [CLAUDE.md](CLAUDE.md) for detailed instructions.
+
+### Quick Start
+
+1. **Generate draft transcript:**
+   ```bash
+   bun run src/index.ts audiobook.mp3 --model tiny --mode text -o draft.txt
+   ```
+
+2. **Ask Claude Code to analyze:**
+   > "Analyze this transcript and identify chapter breaks. Create a breakpoints.json file."
+
+3. **Split audio with FFmpeg:**
+   ```bash
+   # Claude will provide specific commands like:
+   ffmpeg -i audiobook.mp3 -ss 0.000 -t 300.500 -c copy chapter_001.mp3
+   ```
+
+4. **Transcribe each chapter:**
+   ```bash
+   bun run src/index.ts chapter_001.mp3 --mode sync -o chapter_001_sync.json
+   ```
 
 ## Output Format
 
@@ -124,10 +175,6 @@ bun run src/index.ts audio.mp3 --mode text
 }
 ```
 
-### Text Mode
-
-Plain transcription saved as `.txt` file.
-
 ## Project Structure
 
 ```
@@ -140,9 +187,13 @@ syncEngine/
 │   │   └── indexing/     # Performance indices
 │   ├── transcription/    # Python bridge and setup
 │   ├── output/           # JSON builder and analytics
+│   ├── effect/           # Effect-TS services and errors
+│   ├── pipeline/         # Chapter pipeline components
 │   └── types/            # TypeScript definitions
 ├── python/
 │   └── transcribe.py     # faster-whisper wrapper
+├── benchmark/            # Benchmark scripts and results
+├── examples/             # FFmpeg and usage examples
 └── outputs/              # Generated files (gitignored)
 ```
 
@@ -150,13 +201,11 @@ syncEngine/
 
 - **Bun** 1.0+
 - **Python** 3.10-3.12 (auto-installed via Homebrew on macOS)
-- **macOS** (for automatic dependency installation)
+- **FFmpeg** (for audio splitting in chapter pipeline)
 
 ## Contributing
 
-Contributions are welcome! Here are some ways you can help:
-
-### Development
+Contributions are welcome!
 
 ```bash
 # Clone and install
@@ -168,32 +217,14 @@ bun install
 bun run src/index.ts
 
 # Type check
-bunx tsc --noEmit
+bun run typecheck
+
+# Lint
+bun run lint
 ```
-
-### Pull Request Process
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes
-4. Push to your branch
-5. Open a Pull Request
-
-## Roadmap
-
-- [ ] Subtitle export (SRT, VTT, ASS)
-- [ ] Speaker diarization
-- [ ] Batch processing
-- [ ] Real-time streaming transcription
 
 ## License
 
 MIT
 
 ---
-
-<div align="center">
-
-**[Report Bug](https://github.com/ojowwalker77/syncEngine/issues)** • **[Request Feature](https://github.com/ojowwalker77/syncEngine/issues)**
-
-</div>

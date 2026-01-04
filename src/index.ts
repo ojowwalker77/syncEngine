@@ -14,6 +14,19 @@ import type { CLIConfig } from './types/config';
 const VERSION = '1.0.0';
 
 async function runEngine(config: CLIConfig): Promise<void> {
+  // Chapter pipeline is now manual - see CLAUDE.md
+  if (config.pipeline === 'chapter') {
+    console.log('Chapter pipeline requires manual Claude Code integration.');
+    console.log('See CLAUDE.md for instructions on how to process audiobooks with chapters.');
+    console.log('');
+    console.log('Quick start:');
+    console.log('  1. Generate draft: bun run src/index.ts audiobook.mp3 --model tiny --mode text -o draft.txt');
+    console.log('  2. Ask Claude Code to analyze the draft and create breakpoints.json');
+    console.log('  3. Use ffmpeg to split audio at chapter boundaries');
+    console.log('  4. Transcribe each chapter: bun run src/index.ts chapter_001.mp3 --mode sync');
+    process.exit(0);
+  }
+
   const output = new CLIOutput(config.quiet, config.verbose);
   const mode = config.mode || 'sync';
 

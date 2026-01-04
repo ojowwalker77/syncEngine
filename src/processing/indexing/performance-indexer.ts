@@ -49,13 +49,28 @@ export class PerformanceIndexer {
     segments: Segment[],
     words: ProcessedWord[]
   ): HierarchicalIndex {
-    const totalDuration =
-      segments.length > 0
-        ? Math.max(...segments.map(s => s.end))
-        : 0;
+    // Build segment index and track max duration in single pass
+    const segmentIndex: Record<number, number[]> = {};
+    let totalDuration = 0;
+
+    for (const segment of segments) {
+      if (segment.end > totalDuration) totalDuration = segment.end;
+
+      const startBucket = Math.floor(segment.start / this.timeBucketSize);
+      const endBucket = Math.floor(segment.end / this.timeBucketSize);
+
+      for (let bucket = startBucket; bucket <= endBucket; bucket++) {
+        const existing = segmentIndex[bucket];
+        if (existing) {
+          existing.push(segment.id);
+        } else {
+          segmentIndex[bucket] = [segment.id];
+        }
+      }
+    }
 
     return {
-      segment_time_index: this.createSegmentTimeIndex(segments),
+      segment_time_index: segmentIndex,
       word_time_index: this.createWordTimeIndex(words),
       time_bucket_size: this.timeBucketSize,
       total_duration: totalDuration,

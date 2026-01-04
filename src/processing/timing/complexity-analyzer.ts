@@ -36,25 +36,53 @@ export class ComplexityAnalyzer {
   }
 
   analyzeSegment(text: string): number {
-    const words = text.split(/\s+/).filter(w => w.length > 0);
-    if (words.length === 0) return 0;
+    if (text.length === 0) return 0;
 
-    const wordScores = words.map(w => this.analyzeWord(w));
-    const avgWordComplexity = wordScores.reduce((a, b) => a + b, 0) / words.length;
+    // Single pass: count words, clauses, punctuation simultaneously
+    let wordCount = 0;
+    let wordScore = 0;
+    let clauses = 0;
+    let punctuation = 0;
+    let inWord = false;
+    let currentWord = '';
 
-    // Additional segment-level factors
-    let segmentBonus = 0;
+    for (const c of text) {
+      const isWhitespace = c === ' ' || c === '\t' || c === '\n';
 
-    // Sentence complexity (multiple clauses)
-    const clauseCount = (text.match(/[,;:]/g) || []).length + 1;
-    if (clauseCount > 2) {
-      segmentBonus += 0.1;
+      if (isWhitespace) {
+        if (inWord && currentWord.length > 0) {
+          wordScore += this.analyzeWord(currentWord);
+          wordCount++;
+          currentWord = '';
+        }
+        inWord = false;
+      } else {
+        inWord = true;
+        currentWord += c;
+
+        // Count clauses and punctuation
+        if (c === ',' || c === ';' || c === ':') {
+          clauses++;
+          punctuation++;
+        } else if (c === '.' || c === '!' || c === '?' || c === '"' || c === "'" || c === '(' || c === ')' || c === '-') {
+          punctuation++;
+        }
+      }
     }
 
-    // Punctuation density
-    const punctuationDensity =
-      (text.match(/[.,!?;:'"()-]/g) || []).length / text.length;
-    segmentBonus += punctuationDensity * 0.2;
+    // Handle last word
+    if (currentWord.length > 0) {
+      wordScore += this.analyzeWord(currentWord);
+      wordCount++;
+    }
+
+    if (wordCount === 0) return 0;
+
+    const avgWordComplexity = wordScore / wordCount;
+    let segmentBonus = 0;
+
+    if (clauses + 1 > 2) segmentBonus += 0.1;
+    segmentBonus += (punctuation / text.length) * 0.2;
 
     return Math.min(avgWordComplexity + segmentBonus, 1.0);
   }

@@ -4,7 +4,8 @@ node_modules
 # output
 out
 dist
-outputs
+output/
+outputs/
 sync-engine
 *.tgz
 

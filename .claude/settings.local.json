@@ -38,7 +38,9 @@
       "Bash(git -C /Users/jow/www/syncEngine diff --stat)",
       "Bash(git -C /Users/jow/www/syncEngine log --oneline -5)",
       "Bash(git -C /Users/jow/www/syncEngine diff)",
-      "Bash(./sync-engine:*)"
+      "Bash(./sync-engine:*)",
+      "Bash(git rebase:*)",
+      "Bash(GIT_EDITOR=true git rebase:*)"
     ],
     "deny": [],
     "ask": []

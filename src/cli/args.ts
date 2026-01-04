@@ -38,6 +38,11 @@ export function parseArgs(): ParsedArgs {
     beamSize: 1,
     help: false,
     version: false,
+    // Pipeline defaults
+    pipeline: 'standard',
+    draftModel: 'tiny',
+    qualityModel: 'base',
+    parallelChapters: 2,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -87,6 +92,24 @@ export function parseArgs(): ParsedArgs {
       case '--beam':
         parsed.beamSize = Math.min(5, Math.max(1, parseInt(args[++i] || '1', 10)));
         break;
+      case '--pipeline': {
+        const pipeline = args[++i];
+        if (pipeline === 'chapter' || pipeline === 'standard') {
+          parsed.pipeline = pipeline;
+        }
+        break;
+      }
+      case '--draft-model':
+        parsed.draftModel = args[++i] || 'tiny';
+        break;
+      case '--quality-model':
+        parsed.qualityModel = args[++i] || 'base';
+        break;
+      case '--parallel': {
+        const num = parseInt(args[++i] || '2', 10);
+        parsed.parallelChapters = isNaN(num) ? 2 : num;
+        break;
+      }
       default:
         if (arg && !arg.startsWith('-') && !parsed.audioFile) {
           parsed.audioFile = arg;
@@ -120,12 +143,12 @@ ARGUMENTS:
   <audio-file>              Path to audio file (mp3, wav, m4a, etc.)
 
 OPTIONS:
-  -o, --output <file>       Output JSON file (default: <audio>_whisperx.json)
+  -o, --output <file>       Output JSON file (default: <audio>_sync.json)
   -l, --language <code>     Language code or name (default: en)
                             Codes: en, pt, es, fr, de, it, ja, zh, ru, ko
                             Names: english, portuguese, spanish, french, etc.
   -m, --model <model>       Whisper model (default: base)
-                            Options: tiny, base, small, medium, large
+                            Options: tiny, base, small, medium, large, large-v2
   --python <path>           Path to Python executable (default: python3)
   --timeout <ms>            Transcription timeout in ms (default: 300000)
   --verbose                 Enable verbose output
@@ -135,17 +158,34 @@ OPTIONS:
   -h, --help                Show this help message
   -v, --version             Show version number
 
+CHAPTER PIPELINE (for long audio files 1hr+):
+  --pipeline <mode>         Pipeline mode: 'standard' or 'chapter' (default: standard)
+  --draft-model <model>     Fast model for draft pass (default: tiny)
+  --quality-model <model>   Quality model for final pass (default: base)
+  --parallel <n>            Max parallel chapter processing (default: 2)
+
+  Note: Chapter pipeline requires Claude Code for semantic analysis.
+  See CLAUDE.md for integration instructions.
+
 EXAMPLES:
+  # Standard transcription
   sync-engine audio.mp3
   sync-engine audio.mp3 -o output.json -l portuguese
   sync-engine audio.mp3 --model large --timeout 600000
-  sync-engine audio.mp3 --verbose
+
+  # Generate draft transcript for chapter analysis
+  sync-engine audiobook.mp3 --model tiny --mode text -o draft.json
 
 OUTPUT:
-  Generates a JSON file with synchronized transcript data including:
+  Standard mode generates a JSON file with:
   - Word-level timestamps with adaptive buffers
   - Optimized segments (2-15 words)
   - Performance indices for O(log n) lookups
   - Analytics and complexity metrics
+
+  Chapter pipeline additionally generates:
+  - Draft transcript (_draft.json)
+  - Chapter breakpoints (_breakpoints.json)
+  - Individual chapter audio and transcripts (chapters/)
 `);
 }

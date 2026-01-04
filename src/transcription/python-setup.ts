@@ -19,7 +19,6 @@ function getProjectRoot(): string {
 const PROJECT_ROOT = getProjectRoot();
 const VENV_PATH = join(PROJECT_ROOT, '.venv');
 const VENV_PYTHON = join(VENV_PATH, 'bin', 'python');
-const REQUIREMENTS_PATH = join(PROJECT_ROOT, 'python', 'requirements.txt');
 
 export interface PythonEnvironment {
   pythonPath: string;

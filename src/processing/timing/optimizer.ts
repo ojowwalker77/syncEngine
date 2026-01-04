@@ -76,14 +76,17 @@ export class TimingOptimizer {
   }
 
   private getContextComplexity(complexities: number[], index: number): number {
-    // Consider surrounding words (window of 2)
+    // Consider surrounding words (window of 2) - no array allocation
     const start = Math.max(0, index - 2);
     const end = Math.min(complexities.length, index + 3);
-    const window = complexities.slice(start, end);
 
-    if (window.length === 0) return 0;
+    let sum = 0;
+    for (let i = start; i < end; i++) {
+      sum += complexities[i]!;
+    }
 
-    return window.reduce((a, b) => a + b, 0) / window.length;
+    const count = end - start;
+    return count > 0 ? sum / count : 0;
   }
 
   getSegmentComplexity(text: string): number {

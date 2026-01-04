@@ -8,23 +8,24 @@ export function calculateAnalytics(
 ): Analytics {
   const totalSegments = segments.length;
   const totalWords = words.length;
-  const totalDuration = segments.length > 0
-    ? Math.max(...segments.map(s => s.end))
-    : 0;
 
-  const averageComplexity = segments.length > 0
-    ? segments.reduce((sum, s) => sum + s.complexity, 0) / segments.length
-    : 0;
+  // Single-pass calculation (was 5 passes before)
+  let totalDuration = 0;
+  let sumComplexity = 0;
+  let simple = 0;
+  let medium = 0;
+  let complex = 0;
 
-  const wordsPerMinute = totalDuration > 0
-    ? (totalWords / totalDuration) * 60
-    : 0;
+  for (const s of segments) {
+    if (s.end > totalDuration) totalDuration = s.end;
+    sumComplexity += s.complexity;
+    if (s.complexity < 0.3) simple++;
+    else if (s.complexity < 0.7) medium++;
+    else complex++;
+  }
 
-  const complexityDistribution = {
-    simple: segments.filter(s => s.complexity < 0.3).length,
-    medium: segments.filter(s => s.complexity >= 0.3 && s.complexity < 0.7).length,
-    complex: segments.filter(s => s.complexity >= 0.7).length,
-  };
+  const averageComplexity = totalSegments > 0 ? sumComplexity / totalSegments : 0;
+  const wordsPerMinute = totalDuration > 0 ? (totalWords / totalDuration) * 60 : 0;
 
   return {
     total_segments: totalSegments,
@@ -32,6 +33,6 @@ export function calculateAnalytics(
     total_duration: totalDuration,
     average_complexity: averageComplexity,
     words_per_minute: wordsPerMinute,
-    complexity_distribution: complexityDistribution,
+    complexity_distribution: { simple, medium, complex },
   };
 }

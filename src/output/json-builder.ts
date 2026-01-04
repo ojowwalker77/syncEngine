@@ -1,6 +1,6 @@
 import type { Segment } from '../types/segment';
 import type { ProcessedWord } from '../types/word';
-import type { SyncOutput, HierarchicalIndex, EngineInfo } from '../types/output';
+import type { SyncOutput, EngineInfo } from '../types/output';
 import { calculateAnalytics } from './analytics';
 import { PerformanceIndexer } from '../processing/indexing/performance-indexer';
 
